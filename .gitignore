@@ -1,0 +1,33 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.production
+*.log
+uploads/
+.DS_Store
+coverage/
+*.tsbuildinfo
+.vercel/
+.netlify/
+
+# Prisma local databases
+*.db
+*.db-journal
+prisma/*.db
+
+# Expo / React Native
+.expo/
+.expo-shared/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+google-services.json
+GoogleService-Info.plist
+apps/mobile/ios/
+apps/mobile/android/

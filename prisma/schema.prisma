@@ -1,0 +1,899 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  CREATOR
+  BRAND
+  ADMIN
+}
+
+enum StreamStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum WithdrawalStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATE
+  SEXUAL_CONTENT
+  VIOLENCE
+  SCAM
+  COPYRIGHT
+  OTHER
+}
+
+enum ModerationStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+  WARNED
+  SUSPENDED
+  BANNED
+}
+
+enum NotificationType {
+  NEW_FOLLOWER
+  NEW_SUBSCRIBER
+  GIFT_RECEIVED
+  TIP_RECEIVED
+  STREAM_STARTING
+  MENTION
+  COMMENT
+  BOOKING
+  COURSE_PURCHASE
+  PRODUCT_SALE
+  BRAND_INVITATION
+  WITHDRAWAL_UPDATE
+}
+
+enum TransactionType {
+  GIFT
+  TIP
+  MEMBERSHIP
+  SESSION
+  COURSE
+  PRODUCT
+  BRAND_DEAL
+  WITHDRAWAL
+  DEPOSIT
+  PLATFORM_FEE
+}
+
+enum CourseDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CampaignStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum CampaignApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  username        String    @unique
+  name            String
+  passwordHash    String    @map("password_hash")
+  role            UserRole  @default(USER)
+  avatar          String?
+  bio             String?  
+  dateOfBirth     DateTime? @map("date_of_birth")
+  preferredLanguage String? @default("en") @map("preferred_language")
+  country         String?   @default("IN")
+  isVerified      Boolean   @default(false) @map("is_verified")
+  isBanned        Boolean   @default(false) @map("is_banned")
+  lastLoginAt     DateTime? @map("last_login_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  refreshToken    RefreshToken?
+  creatorProfile  CreatorProfile?
+  wallet          Wallet?
+  socialLinks     SocialLink[]
+  followers       Follow[]        @relation("following")
+  following       Follow[]        @relation("followers")
+  bookmarks       Bookmark[]
+  likes           Like[]
+  chatMessages    ChatMessage[]
+  memberships     Membership[]
+  bookings        Booking[]       @relation("booker")
+  bookingsAsCreator Booking[]     @relation("creator_bookings")
+  coursePurchases CoursePurchase[]
+  orders          Order[]
+  communityMembers  CommunityMember[]
+  communityPosts  CommunityPost[]
+  comments        Comment[]
+  clips           Clip[]
+  notifications   Notification[]
+  reports         Report[]
+  giftSent        GiftTransaction[]  @relation("gift_sender")
+  giftReceived    GiftTransaction[]  @relation("gift_receiver")
+  tipsSent        Tip[]              @relation("tip_sender")
+  tipsReceived    Tip[]              @relation("tip_receiver")
+  withdrawals     Withdrawal[]
+  payments        Payment[]
+  campaignsCreated CreatorCampaign[]  @relation("brand_campaigns")
+  campaignApps    CampaignApplication[]
+  cart            Cart?
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String   @unique @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model SocialLink {
+  id       String @id @default(cuid())
+  userId   String @map("user_id")
+  platform String
+  url      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("social_links")
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String   @map("follower_id")
+  followingId String   @map("following_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  follower  User @relation("followers", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@map("follows")
+}
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@map("bookmarks")
+}
+
+model Like {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@map("likes")
+}
+
+model CreatorProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  displayName     String?  @map("display_name")
+  isVerified      Boolean  @default(false) @map("is_verified")
+  totalFollowers  Int      @default(0) @map("total_followers")
+  totalEarnings   Decimal  @default(0) @map("total_earnings")
+  streamingHours  Decimal  @default(0) @map("streaming_hours")
+  avgViewerCount  Int      @default(0) @map("avg_viewer_count")
+  socialLinks     Json?    @map("social_links")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categories  CreatorCategory[]
+  languages   CreatorLanguage[]
+  streams     LiveStream[]
+  analytics   CreatorAnalytics[]
+  products    Product[]
+  courses     Course[]
+  communities Community[]
+  membershipPlans MembershipPlan[]
+
+  @@map("creator_profiles")
+}
+
+model CreatorCategory {
+  id         String @id @default(cuid())
+  creatorId  String @map("creator_id")
+  categoryId String @map("category_id")
+
+  creator  CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  category Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([creatorId, categoryId])
+  @@map("creator_categories")
+}
+
+model CreatorLanguage {
+  id         String @id @default(cuid())
+  creatorId  String @map("creator_id")
+  languageId String @map("language_id")
+
+  creator  CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  language Language       @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@unique([creatorId, languageId])
+  @@map("creator_languages")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  emoji     String?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  creators CreatorCategory[]
+  streams  LiveStream[]
+  products Product[]
+  courses  Course[]
+
+  @@map("categories")
+}
+
+model Language {
+  id   String @id @default(cuid())
+  name String @unique
+  code String @unique
+
+  creators CreatorLanguage[]
+
+  @@map("languages")
+}
+
+model LiveStream {
+  id          String       @id @default(cuid())
+  creatorId   String       @map("creator_id")
+  categoryId  String?      @map("category_id")
+  title       String
+  description String?     
+  thumbnail   String?
+  streamKey   String       @unique @map("stream_key")
+  hlsUrl      String?      @map("hls_url")
+  status      StreamStatus @default(SCHEDULED)
+  viewerCount Int          @default(0) @map("viewer_count")
+  likeCount   Int          @default(0) @map("like_count")
+  peakViewers Int          @default(0) @map("peak_viewers")
+  startedAt   DateTime?    @map("started_at")
+  endedAt     DateTime?    @map("ended_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  creator      CreatorProfile  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  category     Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  viewers      LiveViewer[]
+  chatMessages ChatMessage[]
+  gifts        GiftTransaction[]
+  tips         Tip[]
+  clips        Clip[]
+  pinnedProduct Product?       @relation(fields: [pinnedProductId], references: [id], onDelete: SetNull)
+  pinnedProductId String?     @map("pinned_product_id")
+  analytics    StreamAnalytics[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([creatorId])
+  @@map("live_streams")
+}
+
+model LiveViewer {
+  id         String   @id @default(cuid())
+  streamId   String   @map("stream_id")
+  userId     String?  @map("user_id")
+  sessionId  String   @map("session_id")
+  joinedAt   DateTime @default(now()) @map("joined_at")
+  leftAt     DateTime? @map("left_at")
+  watchTime  Int      @default(0) @map("watch_time")
+
+  stream LiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+
+  @@map("live_viewers")
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  streamId   String   @map("stream_id")
+  userId     String?  @map("user_id")
+  content    String  
+  type       String   @default("text")
+  isPinned   Boolean  @default(false) @map("is_pinned")
+  isDeleted  Boolean  @default(false) @map("is_deleted")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  stream LiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  user   User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([streamId, createdAt])
+  @@map("chat_messages")
+}
+
+model Gift {
+  id         String  @id @default(cuid())
+  name       String
+  emoji      String
+  price      Decimal
+  animation  String?
+  isActive   Boolean @default(true) @map("is_active")
+  sortOrder  Int     @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  transactions GiftTransaction[]
+
+  @@map("gifts")
+}
+
+model GiftTransaction {
+  id            String              @id @default(cuid())
+  giftId        String              @map("gift_id")
+  streamId      String              @map("stream_id")
+  senderId      String              @map("sender_id")
+  receiverId    String              @map("receiver_id")
+  quantity      Int                 @default(1)
+  totalAmount   Decimal             @map("total_amount")
+  platformFee   Decimal             @map("platform_fee")
+  creatorAmount Decimal             @map("creator_amount")
+  idempotencyKey String             @unique @map("idempotency_key")
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  gift     Gift        @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  stream   LiveStream  @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  sender   User        @relation("gift_sender", fields: [senderId], references: [id], onDelete: Restrict)
+  receiver User        @relation("gift_receiver", fields: [receiverId], references: [id], onDelete: Restrict)
+
+  @@map("gift_transactions")
+}
+
+model Wallet {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  balance         Decimal  @default(0)
+  totalEarned     Decimal  @default(0) @map("total_earned")
+  pendingBalance  Decimal  @default(0) @map("pending_balance")
+  withdrawnAmount Decimal  @default(0) @map("withdrawn_amount")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id            String          @id @default(cuid())
+  walletId      String          @map("wallet_id")
+  type          TransactionType
+  amount        Decimal        
+  platformFee   Decimal         @default(0) @map("platform_fee")
+  netAmount     Decimal         @map("net_amount")
+  balanceAfter    Decimal @map("balance_after")
+  referenceId   String?         @map("reference_id")
+  description   String?
+  status        PaymentStatus   @default(COMPLETED)
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt])
+  @@map("wallet_transactions")
+}
+
+model Tip {
+  id            String              @id @default(cuid())
+  streamId      String?             @map("stream_id")
+  senderId      String              @map("sender_id")
+  receiverId    String              @map("receiver_id")
+  amount        Decimal            
+  platformFee   Decimal             @map("platform_fee")
+  creatorAmount Decimal             @map("creator_amount")
+  message       String?
+  idempotencyKey String             @unique @map("idempotency_key")
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  stream   LiveStream? @relation(fields: [streamId], references: [id], onDelete: SetNull)
+  sender   User        @relation("tip_sender", fields: [senderId], references: [id], onDelete: Restrict)
+  receiver User        @relation("tip_receiver", fields: [receiverId], references: [id], onDelete: Restrict)
+
+  @@map("tips")
+}
+
+model MembershipPlan {
+  id           String   @id @default(cuid())
+  creatorId    String   @map("creator_id")
+  name         String
+  description  String? 
+  price        Decimal 
+  benefits     Json?
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  memberships Membership[]
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@map("membership_plans")
+}
+
+model Membership {
+  id         String   @id @default(cuid())
+  planId     String   @map("plan_id")
+  userId     String   @map("user_id")
+  status     String   @default("active")
+  startDate  DateTime @default(now()) @map("start_date")
+  endDate    DateTime @map("end_date")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  plan MembershipPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+  @@map("memberships")
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  creatorId   String        @map("creator_id")
+  bookerId    String        @map("booker_id")
+  title       String
+  description String?      
+  duration    Int
+  amount      Decimal      
+  platformFee Decimal       @map("platform_fee")
+  scheduledAt DateTime      @map("scheduled_at")
+  status      BookingStatus @default(PENDING)
+  notes       String?      
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  creator User @relation("creator_bookings", fields: [creatorId], references: [id], onDelete: Restrict)
+  booker  User @relation("booker", fields: [bookerId], references: [id], onDelete: Restrict)
+
+  @@map("bookings")
+}
+
+model Course {
+  id          String           @id @default(cuid())
+  creatorId   String           @map("creator_id")
+  categoryId  String?          @map("category_id")
+  title       String
+  description String?         
+  thumbnail   String?
+  price       Decimal         
+  duration    Int?
+  difficulty  CourseDifficulty @default(BEGINNER)
+  studentCount Int             @default(0) @map("student_count")
+  rating      Decimal          @default(0)
+  isPublished Boolean          @default(false) @map("is_published")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  creator   CreatorProfile  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  category  Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  lessons   CourseLesson[]
+  purchases CoursePurchase[]
+
+  @@map("courses")
+}
+
+model CourseLesson {
+  id        String   @id @default(cuid())
+  courseId   String   @map("course_id")
+  title     String
+  content   String? 
+  videoUrl  String?  @map("video_url")
+  duration  Int?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("course_lessons")
+}
+
+model CoursePurchase {
+  id         String   @id @default(cuid())
+  courseId    String   @map("course_id")
+  userId     String   @map("user_id")
+  amount     Decimal 
+  progress   Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@map("course_purchases")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  creatorId   String   @map("creator_id")
+  categoryId  String?  @map("category_id")
+  name        String
+  description String? 
+  price       Decimal 
+  stock       Int      @default(0)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  creator    CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  category   Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images     ProductImage[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+  pinnedIn   LiveStream[]
+
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String   @map("product_id")
+  url       String
+  alt       String?
+  sortOrder Int      @default(0) @map("sort_order")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_images")
+}
+
+model Cart {
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String  @map("cart_id")
+  productId String  @map("product_id")
+  quantity  Int     @default(1)
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+  @@map("cart_items")
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  userId      String      @map("user_id")
+  totalAmount Decimal     @map("total_amount")
+  status      OrderStatus @default(PENDING)
+  address     Json?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String  @map("order_id")
+  productId String  @map("product_id")
+  quantity  Int     @default(1)
+  price     Decimal
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  creatorId   String   @map("creator_id")
+  name        String
+  description String? 
+  image       String?
+  memberCount Int      @default(0) @map("member_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  creator  CreatorProfile    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  members  CommunityMember[]
+  posts    CommunityPost[]
+
+  @@map("communities")
+}
+
+model CommunityMember {
+  id          String   @id @default(cuid())
+  communityId String   @map("community_id")
+  userId      String   @map("user_id")
+  role        String   @default("member")
+  joinedAt    DateTime @default(now()) @map("joined_at")
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId])
+  @@map("community_members")
+}
+
+model CommunityPost {
+  id          String   @id @default(cuid())
+  communityId String   @map("community_id")
+  userId      String   @map("user_id")
+  title       String?
+  content     String  
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+
+  @@map("community_posts")
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  postId     String?  @map("post_id")
+  content    String  
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  post CommunityPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model Clip {
+  id          String   @id @default(cuid())
+  creatorId   String   @map("creator_id")
+  streamId    String?  @map("stream_id")
+  title       String
+  caption     String? 
+  thumbnail   String?
+  videoUrl    String?  @map("video_url")
+  duration    Int?
+  likeCount   Int      @default(0) @map("like_count")
+  viewCount   Int      @default(0) @map("view_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  creator User        @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  stream  LiveStream? @relation(fields: [streamId], references: [id], onDelete: SetNull)
+
+  @@map("clips")
+}
+
+model CreatorCampaign {
+  id               String         @id @default(cuid())
+  brandId          String         @map("brand_id")
+  title            String
+  description      String?       
+  budget           Decimal       
+  categoryId       String?        @map("category_id")
+  targetAudience   Json?          @map("target_audience")
+  requiredFollowers Int?          @map("required_followers")
+  languages        Json?
+  deadline         DateTime?
+  deliverables     Json?
+  status           CampaignStatus @default(ACTIVE)
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  brand        User                  @relation("brand_campaigns", fields: [brandId], references: [id], onDelete: Cascade)
+  applications CampaignApplication[]
+
+  @@map("creator_campaigns")
+}
+
+model CampaignApplication {
+  id          String                  @id @default(cuid())
+  campaignId  String                  @map("campaign_id")
+  creatorId   String                  @map("creator_id")
+  message     String?                
+  status      CampaignApplicationStatus @default(PENDING)
+  createdAt   DateTime                @default(now()) @map("created_at")
+  updatedAt   DateTime                @updatedAt @map("updated_at")
+
+  campaign CreatorCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creator  User            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, creatorId])
+  @@map("campaign_applications")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  message   String          
+  referenceId String?        @map("reference_id")
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model Report {
+  id         String           @id @default(cuid())
+  reporterId String           @map("reporter_id")
+  targetType String           @map("target_type")
+  targetId   String           @map("target_id")
+  reason     ReportReason
+  message    String?         
+  status     ModerationStatus @default(PENDING)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@map("reports")
+}
+
+model ModerationAction {
+  id          String   @id @default(cuid())
+  reportId    String?  @map("report_id")
+  targetType  String   @map("target_type")
+  targetId    String   @map("target_id")
+  action      String
+  reason      String? 
+  performedBy String   @map("performed_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("moderation_actions")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  userId        String        @map("user_id")
+  amount        Decimal      
+  currency      String        @default("INR")
+  status        PaymentStatus @default(PENDING)
+  provider      String?
+  providerRef   String?       @map("provider_ref")
+  metadata      Json?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("payments")
+}
+
+model Withdrawal {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  amount    Decimal         
+  method    String
+  details   Json?
+  status    WithdrawalStatus @default(PENDING)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("withdrawals")
+}
+
+model PlatformConfig {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_config")
+}
+
+model CreatorAnalytics {
+  id              String   @id @default(cuid())
+  creatorId       String   @map("creator_id")
+  date            DateTime
+  totalViewers    Int      @default(0) @map("total_viewers")
+  peakViewers     Int      @default(0) @map("peak_viewers")
+  avgWatchTime    Decimal  @default(0) @map("avg_watch_time")
+  followersGained Int      @default(0) @map("followers_gained")
+  giftRevenue     Decimal  @default(0) @map("gift_revenue")
+  tipRevenue      Decimal  @default(0) @map("tip_revenue")
+  streamMinutes   Int      @default(0) @map("stream_minutes")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  creator CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@unique([creatorId, date])
+  @@map("creator_analytics")
+}
+
+model StreamAnalytics {
+  id            String   @id @default(cuid())
+  streamId      String   @map("stream_id")
+  userId        String?  @map("user_id")
+  peakViewers   Int      @default(0) @map("peak_viewers")
+  avgWatchTime  Decimal  @default(0) @map("avg_watch_time")
+  totalLikes    Int      @default(0) @map("total_likes")
+  totalGifts    Int      @default(0) @map("total_gifts")
+  totalTips     Int      @default(0) @map("total_tips")
+  newFollowers  Int      @default(0) @map("new_followers")
+  streamMinutes Int      @default(0) @map("stream_minutes")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  stream LiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+
+  @@map("stream_analytics")
+}
